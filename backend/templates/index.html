@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Net-mapper Dashboard</title>
+    <script src="https://d3js.org/d3.v7.min.js"></script>
+    <style>
+        body { margin: 0; background: #0b0e14; color: #00d4ff; font-family: 'Courier New', monospace; overflow: hidden; }
+        svg { width: 100vw; height: 100vh; }
+        .node { fill: #00d4ff; stroke: #fff; stroke-width: 2px; }
+        .link { stroke: #444; stroke-width: 2px; stroke-dasharray: 5,5; }
+        .label { font-size: 12px; fill: #aaa; }
+        .header { position: absolute; top: 20px; left: 20px; font-weight: bold; border-left: 3px solid #00d4ff; padding-left: 10px; }
+    </style>
+</head>
+<body>
+    <div class="header">STATUS: NET-MAPPER LIVE</div>
+    <svg id="canvas"></svg>
+    <script>
+        const svg = d3.select("#canvas"), width = window.innerWidth, height = window.innerHeight;
+        const simulation = d3.forceSimulation().force("link", d3.forceLink().id(d => d.id).distance(150))
+            .force("charge", d3.forceManyBody().strength(-300)).force("center", d3.forceCenter(width / 2, height / 2));
+
+        const g = svg.append("g"), linkG = g.append("g"), nodeG = g.append("g");
+        const ws = new WebSocket(`ws://${window.location.host}/ws`);
+
+        ws.onmessage = (e) => {
+            const graph = JSON.parse(e.data);
+            const link = linkG.selectAll("line").data(graph.links).join("line").attr("class", "link");
+            const node = nodeG.selectAll("circle").data(graph.nodes, d => d.id).join("circle").attr("class", "node").attr("r", 10).call(drag(simulation));
+            
+            simulation.nodes(graph.nodes).on("tick", () => {
+                link.attr("x1", d => d.source.x).attr("y1", d => d.source.y).attr("x2", d => d.target.x).attr("y2", d => d.target.y);
+                node.attr("cx", d => d.x).attr("cy", d => d.y);
+            });
+            simulation.force("link").links(graph.links);
+            simulation.alpha(1).restart();
+        };
+
+        function drag(sim) {
+            return d3.drag().on("start", e => { if (!e.active) sim.alphaTarget(0.3).restart(); e.subject.fx = e.subject.x; e.subject.fy = e.subject.y; })
+                .on("drag", e => { e.subject.fx = e.x; e.subject.fy = e.y; })
+                .on("end", e => { if (!e.active) sim.alphaTarget(0); e.subject.fx = null; e.subject.fy = null; });
+        }
+    </script>
+</body>
+</html>

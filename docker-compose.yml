@@ -1,0 +1,45 @@
+version: '3.8'
+
+services:
+  redis:
+    image: redis:alpine
+    container_name: mapper_redis
+    ports:
+      - "6379:6379"
+    restart: unless-stopped
+
+  telegraf:
+    image: telegraf:alpine
+    container_name: mapper_telegraf
+    volumes:
+      - ./telegraf.conf:/etc/telegraf/telegraf.conf:ro
+    ports:
+      - "57500:57500" 
+    depends_on:
+      - redis
+    restart: unless-stopped
+
+  exabgp:
+    build: ./exabgp
+    container_name: mapper_exabgp
+    environment:
+      - ROUTER_IP=${ROUTER_IP}
+      - SERVER_IP=${SERVER_IP}
+      - LOCAL_AS=${LOCAL_AS}
+      - PEER_AS=${PEER_AS}
+    ports:
+      - "179:179"
+    depends_on:
+      - engine
+    restart: unless-stopped
+
+  engine:
+    build: ./backend
+    container_name: mapper_engine
+    ports:
+      - "${MAPPER_PORT}:8000"
+    depends_on:
+      - redis
+    environment:
+      - REDIS_HOST=redis
+    restart: unless-stopped
